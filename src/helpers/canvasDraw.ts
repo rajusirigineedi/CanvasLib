@@ -7,6 +7,14 @@ import { resolveCanvasFrame } from "../core";
 const IMAGE_CACHE_MAX = 200;
 const imageCache = new Map<string, HTMLImageElement>();
 
+// Keep just the current composition for each live preview. Zoom, pan and
+// layout changes can resample it without blending the layers every frame.
+type Composition = {
+  surface: HTMLCanvasElement;
+  layers: { image: HTMLImageElement; src: string }[];
+};
+let compositions = new WeakMap<HTMLCanvasElement, Composition>();
+
 function getCachedImage(src: string): HTMLImageElement {
   const cached = imageCache.get(src);
   if (cached) return cached;
@@ -26,6 +34,47 @@ function getCachedImage(src: string): HTMLImageElement {
 /** Clear the internal image cache. */
 export function clearImageCache() {
   imageCache.clear();
+  compositions = new WeakMap();
+}
+
+function composeLayers(
+  target: HTMLCanvasElement,
+  images: HTMLImageElement[],
+  width: number,
+  height: number,
+): HTMLCanvasElement | null {
+  const previous = compositions.get(target);
+  const surface =
+    previous?.surface ?? target.ownerDocument.createElement("canvas");
+  if (
+    previous &&
+    surface.width === width &&
+    surface.height === height &&
+    previous.layers.length === images.length &&
+    previous.layers.every(
+      ({ image, src }, i) =>
+        image === images[i] && src === (image.currentSrc || image.src),
+    )
+  ) {
+    return surface;
+  }
+
+  compositions.delete(target);
+  if (surface.width !== width) surface.width = width;
+  if (surface.height !== height) surface.height = height;
+  const ctx = surface.getContext("2d");
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  for (const image of images) ctx.drawImage(image, 0, 0);
+  compositions.set(target, {
+    surface,
+    layers: images.map((image) => ({
+      image,
+      src: image.currentSrc || image.src,
+    })),
+  });
+  return surface;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,6 +116,31 @@ export function drawImagesOnCanvas(
     { zoom, focusX, focusY },
   );
   if (!frame) return;
+
+  // Filtering each mask separately can expose transparent black at a pocket
+  // edge or a gap where two pieces meet. Blend registered layers 1:1 first.
+  // Legacy layers with different resolutions retain their individual fit.
+  const resampling =
+    frame.width !== imgNativeW ||
+    frame.height !== imgNativeH ||
+    !Number.isInteger(frame.x) ||
+    !Number.isInteger(frame.y);
+  if (
+    resampling &&
+    images.length > 1 &&
+    images.every(
+      (image) =>
+        image.naturalWidth === imgNativeW && image.naturalHeight === imgNativeH,
+    )
+  ) {
+    const merged = composeLayers(canvas, images, imgNativeW, imgNativeH);
+    if (merged) {
+      ctx.drawImage(merged, frame.x, frame.y, frame.width, frame.height);
+      return;
+    }
+  } else {
+    compositions.delete(canvas);
+  }
 
   for (let i = 0; i < images.length; i++) {
     ctx.drawImage(images[i], frame.x, frame.y, frame.width, frame.height);

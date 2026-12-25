@@ -29,21 +29,13 @@ assert.deepEqual(nextViewport, { zoom: 2, focusX: 0, focusY: 1 });
 const product = {
   id: "pants-1",
   basePrice: 1000,
-  defaultFabricId: 0,
-  defaultShadeId: 0,
+  defaultVariantId: "blue",
   currentView: 0,
   measurements: [],
-  fabrics: [
+  variants: [
     {
-      id: "fabric-a",
-      price: 100,
-      disabledSubElementIndices: {},
-    },
-  ],
-  shades: [
-    {
-      id: "shade-a",
-      price: 50,
+      id: "blue",
+      price: 150,
       disabledSubElementIndices: {},
     },
   ],
@@ -57,7 +49,22 @@ const product = {
       subElements: [
         {
           id: "base-a",
-          images: ["https://cdn.example/v1/old-shade/old-fabric/base.png"],
+          renderLayers: [
+            {
+              id: "front",
+              variantId: "blue",
+              view: 0,
+              zPos: 2,
+              image: "https://cdn.example/blue/base.png",
+            },
+            {
+              id: "rear",
+              variantId: "blue",
+              view: 1,
+              zPos: 2,
+              image: "https://cdn.example/blue/back.png",
+            },
+          ],
           price: 25,
           disabledSubElementIndices: {},
         },
@@ -72,7 +79,15 @@ const product = {
       subElements: [
         {
           id: "global-a",
-          images: ["https://cdn.example/v1/global/logo.png"],
+          renderLayers: [
+            {
+              id: "logo",
+              variantId: "blue",
+              view: 0,
+              zPos: 1,
+              image: "https://cdn.example/global/logo.png",
+            },
+          ],
           disabledSubElementIndices: {},
         },
       ],
@@ -83,7 +98,11 @@ const product = {
 assert.equal(getCustomizerTotal(product), 1175);
 assert.deepEqual(deriveImageList(product), [
   "https://cdn.example/global/logo.png",
-  "https://cdn.example/shade-a/fabric-a/base.png",
+  "https://cdn.example/blue/base.png",
 ]);
+assert.deepEqual(deriveImageList(product, { view: 1 }), [
+  "https://cdn.example/blue/back.png",
+]);
+assert.deepEqual(deriveImageList(product, { variantId: "missing" }), []);
 
 console.log("fitt-canvas core contract tests passed");

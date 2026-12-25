@@ -33,6 +33,7 @@ Pass an ordered list of image URLs and the browser renderer composites them on a
 - **Animated zoom & focus** – smooth spring-style transitions via `requestAnimationFrame` when `zoom`, `focusX`, or `focusY` change.
 - **HiDPI / Retina rendering** – uses `devicePixelRatio` (and optional `renderScale`) so images stay sharp on all screens.
 - **Image caching** – decoded images are cached internally (up to 200 entries) to avoid redundant network requests.
+- **Transparent layers** – same-size layers are combined at source resolution before zoom or fractional positioning. Each live canvas reuses its current composition until a layer or its order changes. Mixed-size images keep their individual fit.
 - **Flicker-free drawing** – renders to an off-screen buffer, then blits to the visible canvas.
 - **Thumbnail export** – `saveImageBlobCompressed` accepts optional output dimensions for card-friendly preview images.
 

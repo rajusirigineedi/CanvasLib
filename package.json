@@ -1,6 +1,6 @@
 {
   "name": "fitt-canvas",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Shared canvas and product-customizer engine for web and React Native.",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -33,7 +33,7 @@
     "build": "npm run build:esm && npm run build:cjs",
     "build:esm": "tsc",
     "build:cjs": "tsc --module commonjs --outDir dist/cjs",
-    "test": "npm run build && node test/core.test.cjs",
+    "test": "npm run build && node test/core.test.cjs && node --test test/canvasDraw.test.cjs",
     "prepare": "npm run build"
   },
   "keywords": [

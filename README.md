@@ -4,7 +4,7 @@
 
 `CustomizerProduct` uses flat `variants` and a string `defaultVariantId`; `CustomizerCreation` uses `productTemplateId` and `selectedVariantId`. `RenderLayer.variantId` matches the stable source variant ID. `deriveImageList` accepts an optional `variantId` override and uses explicit render layers. Fabric/shade arrays, positional material selection, URL substitution and `substituteMaterial` were removed. Backend prices remain authoritative.
 
-This version is distributed locally to the Fitt clients. Run `npm test`, then `npm pack --pack-destination /tmp`, copy `fitt-canvas-4.0.0.tgz` to each client's `vendor/`, and update the package/lockfile dependency. No npm publication is required.
+Fitt clients pin released versions from npm. For pre-release verification, run `npm test` and `npm pack`, then test the packed artifact in the target client. Switch the client to the matching registry version once the owner publishes it.
 
 
 A shared product-customizer and layered-image renderer for browser and React Native applications.
@@ -144,6 +144,8 @@ Returns `{ isDesktop, isTablet, isMobile }` based on a width value.
 ## React Native renderer
 
 The native entry uses `@shopify/react-native-skia`. The consuming Expo or React Native application must install compatible versions of React Native Skia and the three Hermanhood font packages declared as optional peers.
+
+From 4.0.2, Skia combines registered layers at their original resolution once per ordered selection. Both the live preview and PNG capture use the same transparent snapshot. Zoom and layout changes reuse it. Each preview releases its snapshot on replacement or unmount. Single images, mixed dimensions and failed surface allocations retain the direct draw path. This also covers Expo web with CanvasKit. The HTML Canvas entry has its own composition path since 4.0.1.
 
 ```tsx
 import { useRef } from "react";

@@ -33,6 +33,7 @@ import {
   resolveMonogramPlacement,
   type CanvasViewport,
 } from "../core";
+import { prepareLayerStack, type LayerStack, type LoadedLayer } from "./layerStack";
 
 export type FittCanvasProps = {
   width: number;
@@ -52,8 +53,6 @@ export type FittCanvasProps = {
 export type FittCanvasHandle = {
   capturePngBase64: () => Promise<string>;
 };
-
-type LoadedLayer = { source: string; image: SkImage };
 
 const IMAGE_CACHE_MAX = 200;
 const CAPTURE_WIDTH = 800;
@@ -189,25 +188,28 @@ function useLayerBatch(
   onComplete?: () => void,
   onError?: (failedUrls: string[]) => void,
 ) {
-  const [layers, setLayers] = useState<LoadedLayer[]>([]);
-  const request = useRef(0);
+  const [stack, setStack] = useState<LayerStack>({ layers: [] });
   const key = sources.join("\u001f");
 
+  // Retain the displayed snapshot while the next selection loads. Only
+  // the snapshot belongs to this preview. Source images share the URL cache.
+  useEffect(() => () => stack.composite?.dispose(), [stack]);
+
   useEffect(() => {
-    const requestId = ++request.current;
     if (!sources.length) {
-      setLayers([]);
+      setStack({ layers: [] });
       onComplete?.();
       return;
     }
 
+    let cancelled = false;
     void Promise.allSettled(
       sources.map(async (source) => ({
         source,
         image: await loadImage(source),
       })),
     ).then((results) => {
-      if (request.current !== requestId) return;
+      if (cancelled) return;
       const next: LoadedLayer[] = [];
       const failed: string[] = [];
       results.forEach((result, index) => {
@@ -215,15 +217,18 @@ function useLayerBatch(
         else failed.push(sources[index]);
       });
       if (failed.length) onError?.(failed);
-      if (next.length) setLayers(next);
+      if (next.length) setStack(prepareLayerStack(next, Skia));
       onComplete?.();
     });
+    return () => {
+      cancelled = true;
+    };
     // The ordered stack is the load identity. Callback changes must not
     // restart image decoding or replace a complete garment with half a stack.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return layers;
+  return stack.layers;
 }
 
 function useAnimatedViewport(target: CanvasViewport, duration: number) {

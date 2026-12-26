@@ -31,6 +31,7 @@ import {
   isCanvasViewportSettled,
   resolveCanvasFrame,
   resolveMonogramPlacement,
+  type CanvasFrame,
   type CanvasViewport,
 } from "../core";
 import { prepareLayerStack, type LayerStack, type LoadedLayer } from "./layerStack";
@@ -40,6 +41,8 @@ export type FittCanvasProps = {
   height: number;
   imageList: string[];
   zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
   focusX?: number;
   focusY?: number;
   backgroundColor?: string;
@@ -191,10 +194,6 @@ function useLayerBatch(
   const [stack, setStack] = useState<LayerStack>({ layers: [] });
   const key = sources.join("\u001f");
 
-  // Retain the displayed snapshot while the next selection loads. Only
-  // the snapshot belongs to this preview. Source images share the URL cache.
-  useEffect(() => () => stack.composite?.dispose(), [stack]);
-
   useEffect(() => {
     if (!sources.length) {
       setStack({ layers: [] });
@@ -228,7 +227,30 @@ function useLayerBatch(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return stack.layers;
+  return stack;
+}
+
+// Skia commits its own React tree asynchronously. The previous snapshot must
+// live until that tree has actually replaced it, including during resize.
+// Only composites belong to this preview. Source images share the URL cache.
+function PreviewLayers({ stack, frame }: { stack: LayerStack; frame: CanvasFrame | null }) {
+  useEffect(() => () => stack.composite?.dispose(), [stack]);
+  if (!frame) return null;
+  return (
+    <>
+      {stack.layers.map((layer) => (
+        <SkiaImage
+          fit="fill"
+          image={layer.image}
+          key={layer.source}
+          x={frame.x}
+          y={frame.y}
+          width={frame.width}
+          height={frame.height}
+        />
+      ))}
+    </>
+  );
 }
 
 function useAnimatedViewport(target: CanvasViewport, duration: number) {
@@ -270,7 +292,7 @@ function useAnimatedViewport(target: CanvasViewport, duration: number) {
     };
     // Target identity changes on render. Its scalar values are the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [duration, target.focusX, target.focusY, target.zoom]);
+  }, [duration, target.offsetX, target.offsetY, target.focusX, target.focusY, target.zoom]);
 
   return value;
 }
@@ -318,6 +340,8 @@ export const FittCanvas = forwardRef<FittCanvasHandle, FittCanvasProps>(
       height,
       imageList,
       zoom = 1,
+      offsetX = 0,
+      offsetY = 0,
       focusX = 0.5,
       focusY = 0.5,
       backgroundColor = "#ededed",
@@ -329,9 +353,10 @@ export const FittCanvas = forwardRef<FittCanvasHandle, FittCanvasProps>(
     ref,
   ) {
     const captureInProgress = useRef(false);
-    const layers = useLayerBatch(imageList, onDrawComplete, onImageError);
+    const stack = useLayerBatch(imageList, onDrawComplete, onImageError);
+    const { layers } = stack;
     const viewport = useAnimatedViewport(
-      { zoom, focusX, focusY },
+      { zoom, focusX, focusY, offsetX, offsetY },
       transitionDuration,
     );
 
@@ -365,19 +390,7 @@ export const FittCanvas = forwardRef<FittCanvasHandle, FittCanvasProps>(
       <View style={[styles.clip, { width, height, backgroundColor }]}>
         <Canvas style={{ width, height }}>
           <Fill color={backgroundColor} />
-          {frame
-            ? layers.map((layer) => (
-                <SkiaImage
-                  fit="fill"
-                  image={layer.image}
-                  key={layer.source}
-                  x={frame.x}
-                  y={frame.y}
-                  width={frame.width}
-                  height={frame.height}
-                />
-              ))
-            : null}
+          <PreviewLayers stack={stack} frame={frame} />
           {monogram ? (
             <MonogramLayer
               height={height}

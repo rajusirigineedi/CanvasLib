@@ -1,5 +1,8 @@
 export type CanvasViewport = {
   zoom: number;
+  /** Translation as a fraction of the target size, including underfill. */
+  offsetX?: number;
+  offsetY?: number;
   focusX: number;
   focusY: number;
 };
@@ -26,27 +29,25 @@ export function resolveCanvasFrame(
   targetHeight: number,
   viewport: CanvasViewport,
 ): CanvasFrame | null {
-  if (
-    sourceWidth <= 0 ||
-    sourceHeight <= 0 ||
-    targetWidth <= 0 ||
-    targetHeight <= 0
-  ) {
+  if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) {
     return null;
   }
 
-  const baseScale = Math.min(
-    targetWidth / sourceWidth,
-    targetHeight / sourceHeight,
-  );
+  const baseScale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
   const width = sourceWidth * baseScale * viewport.zoom;
   const height = sourceHeight * baseScale * viewport.zoom;
   const overflowX = Math.max(0, width - targetWidth);
   const overflowY = Math.max(0, height - targetHeight);
 
   return {
-    x: (targetWidth - width) / 2 + overflowX * (0.5 - viewport.focusX),
-    y: (targetHeight - height) / 2 + overflowY * (0.5 - viewport.focusY),
+    x:
+      (targetWidth - width) / 2 +
+      overflowX * (0.5 - viewport.focusX) +
+      targetWidth * (viewport.offsetX ?? 0),
+    y:
+      (targetHeight - height) / 2 +
+      overflowY * (0.5 - viewport.focusY) +
+      targetHeight * (viewport.offsetY ?? 0),
     width,
     height,
   };
@@ -60,9 +61,14 @@ export function interpolateCanvasViewport(
 ): CanvasViewport {
   if (durationMs <= 0) return { ...target };
 
-  const factor =
-    1 - Math.pow(0.001, Math.max(1, elapsedMs) / Math.max(durationMs, 1));
+  const factor = 1 - Math.pow(0.001, Math.max(1, elapsedMs) / Math.max(durationMs, 1));
   return {
+    offsetX:
+      (current.offsetX ?? 0) +
+      ((target.offsetX ?? 0) - (current.offsetX ?? 0)) * factor,
+    offsetY:
+      (current.offsetY ?? 0) +
+      ((target.offsetY ?? 0) - (current.offsetY ?? 0)) * factor,
     zoom: current.zoom + (target.zoom - current.zoom) * factor,
     focusX: current.focusX + (target.focusX - current.focusX) * factor,
     focusY: current.focusY + (target.focusY - current.focusY) * factor,
@@ -75,6 +81,8 @@ export function isCanvasViewportSettled(
   threshold = CANVAS_SETTLE_THRESHOLD,
 ): boolean {
   return (
+    Math.abs((target.offsetX ?? 0) - (current.offsetX ?? 0)) < threshold &&
+    Math.abs((target.offsetY ?? 0) - (current.offsetY ?? 0)) < threshold &&
     Math.abs(target.zoom - current.zoom) < threshold &&
     Math.abs(target.focusX - current.focusX) < threshold &&
     Math.abs(target.focusY - current.focusY) < threshold
@@ -104,10 +112,12 @@ export function resolveMonogramPlacement(
   const scaledHeight = referenceHeight * scale;
   const originX =
     (targetWidth - scaledWidth) / 2 +
-    Math.max(0, scaledWidth - targetWidth) * (0.5 - viewport.focusX);
+    Math.max(0, scaledWidth - targetWidth) * (0.5 - viewport.focusX) +
+    targetWidth * (viewport.offsetX ?? 0);
   const originY =
     (targetHeight - scaledHeight) / 2 +
-    Math.max(0, scaledHeight - targetHeight) * (0.5 - viewport.focusY);
+    Math.max(0, scaledHeight - targetHeight) * (0.5 - viewport.focusY) +
+    targetHeight * (viewport.offsetY ?? 0);
 
   return {
     x: originX + (Number(record.x) || 0) * scale,

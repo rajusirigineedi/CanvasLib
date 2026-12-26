@@ -202,3 +202,15 @@ During local development, sibling applications can depend on `file:../CanvasLib`
 This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
 
 &copy; 2023 raju sirigineedi | ravitejasunkara | charanbolisetti
+
+### Per-view preview framing (4.1.0)
+
+The optional `ViewFrame[]` on the published template describes regions in original artwork coordinates. Use `previewFrameFor(frames, viewIndex, preset)` and pass the result to `previewViewport`. Both helpers are exported by `fitt-canvas/core`.
+
+```tsx
+const frame = previewFrameFor(product.previewFrames, viewIndex, preset);
+const viewport = previewViewport(preset, frame, width, height, visibleHeight);
+return <Canvas width={width} height={height} imageList={images} {...viewport} />;
+```
+
+Pass the same viewport props to the native `FittCanvas`. Width and height describe the full drawing surface. Optional visibleHeight measures from its top to the first overlay. The resolver fits the normalized source rectangle, applies uniform scale around the vertical anchor and pans by fractions of the available space. Positive X moves the artwork right, positive Y down. Offset props are fractions of the entire target and work even when the artwork is smaller than the target. Missing or invalid frames fall back to the existing shared presets. Native image capture continues to use the neutral viewport.

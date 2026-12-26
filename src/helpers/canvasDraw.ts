@@ -95,6 +95,8 @@ export function drawImagesOnCanvas(
   zoom: number,
   focusX: number,
   focusY: number,
+  offsetX = 0,
+  offsetY = 0,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx || images.length === 0) return;
@@ -113,7 +115,7 @@ export function drawImagesOnCanvas(
     imgNativeH,
     canvas.width,
     canvas.height,
-    { zoom, focusX, focusY },
+    { zoom, focusX, focusY, offsetX, offsetY },
   );
   if (!frame) return;
 

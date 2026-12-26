@@ -21,6 +21,8 @@ export function Canvas(props: CanvasProps) {
     height,
     imageList,
     zoom = 1,
+    offsetX = 0,
+    offsetY = 0,
     focusX = 0.5,
     focusY = 0.5,
     backgroundColor = "#ededed",
@@ -37,9 +39,9 @@ export function Canvas(props: CanvasProps) {
   const animRef = useRef<number>(0);
 
   // Animated state (smoothly tracks targets).
-  const currentRef = useRef<ZoomState>({ zoom, focusX, focusY });
+  const currentRef = useRef<ZoomState>({ zoom, focusX, focusY, offsetX, offsetY });
   // Target state (set instantly from props).
-  const targetRef = useRef<ZoomState>({ zoom, focusX, focusY });
+  const targetRef = useRef<ZoomState>({ zoom, focusX, focusY, offsetX, offsetY });
   // Keep callback refs current without triggering animation restarts.
   const onDrawCompleteRef = useRef(onDrawComplete);
   const onImageErrorRef = useRef(onImageError);
@@ -65,6 +67,8 @@ export function Canvas(props: CanvasProps) {
       currentRef.current.zoom,
       currentRef.current.focusX,
       currentRef.current.focusY,
+      currentRef.current.offsetX,
+      currentRef.current.offsetY,
     );
   }, []);
 
@@ -82,32 +86,11 @@ export function Canvas(props: CanvasProps) {
       const duration = transitionDurationRef.current;
 
       const next = interpolateCanvasViewport(current, target, 16, duration);
-      current.zoom = next.zoom;
-      current.focusX = next.focusX;
-      current.focusY = next.focusY;
-
-      drawImagesOnCanvas(
-        canvas,
-        images,
-        current.zoom,
-        current.focusX,
-        current.focusY,
-      );
-
-      const settled = isCanvasViewportSettled(current, target);
+      const settled = isCanvasViewportSettled(next, target);
+      currentRef.current = settled ? { ...target } : next;
+      drawFrame();
 
       if (settled) {
-        // Snap to exact target for precision.
-        current.zoom = target.zoom;
-        current.focusX = target.focusX;
-        current.focusY = target.focusY;
-        drawImagesOnCanvas(
-          canvas,
-          images,
-          target.zoom,
-          target.focusX,
-          target.focusY,
-        );
         animRef.current = 0;
         onDrawCompleteRef.current?.();
       } else {
@@ -116,7 +99,7 @@ export function Canvas(props: CanvasProps) {
     };
 
     animRef.current = requestAnimationFrame(tick);
-  }, []);
+  }, [drawFrame]);
 
   // ----- load images -----
   useEffect(() => {
@@ -148,9 +131,9 @@ export function Canvas(props: CanvasProps) {
 
   // ----- animate when zoom / focus targets change -----
   useEffect(() => {
-    targetRef.current = { zoom, focusX, focusY };
+    targetRef.current = { zoom, focusX, focusY, offsetX, offsetY };
     runAnimation();
-  }, [zoom, focusX, focusY, runAnimation]);
+  }, [zoom, focusX, focusY, offsetX, offsetY, runAnimation]);
 
   // ----- instant redraw on resize (no animation, just repaint) -----
   useLayoutEffect(() => {

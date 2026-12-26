@@ -8,6 +8,8 @@ export interface CanvasProps {
   imageList: string[];
   /** Zoom level. 1 = fit image to container, >1 = zoom in. Default: 1. */
   zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
   /** Horizontal focus point when zoomed (0 = left edge, 0.5 = center, 1 = right edge). Default: 0.5. */
   focusX?: number;
   /** Vertical focus point when zoomed (0 = top edge, 0.5 = center, 1 = bottom edge). Default: 0.5. */
@@ -35,8 +37,4 @@ export interface CanvasProps {
 }
 
 /** Internal zoom state used for animation interpolation. */
-export interface ZoomState {
-  zoom: number;
-  focusX: number;
-  focusY: number;
-}
+export type ZoomState = import("../core").CanvasViewport;
